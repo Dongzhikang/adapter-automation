@@ -23,7 +23,7 @@ These are the defaults. The person can change the parity model and the review in
 |---|---|
 | Harbor | The latest version at the start of the run. In Step 0, get it with `uvx --python 3.12 --from "harbor[daytona,adapter]@latest" harbor --version`. Then run every Harbor command of this run with that version X: `uvx --python 3.12 --from "harbor[daytona,adapter]==X" harbor <command>` |
 | Parity model | `deepseek-v4.1-flash` through the OpenAI-compatible gateway in `OPENAI_BASE_URL` |
-| Review | Codex, model `gpt-6-astra`, reasoning effort `xhigh` |
+| Review | Codex, model `gpt-6-astra`, reasoning effort `xhigh`. Second reviewer, for an adapter that the provider of the first one refuses to read: the Antigravity CLI, model `gemini-4-argon-high`. Both use the key and the address of the gateway (`scripts/review.py`) |
 | Parity sample size | A sample of parity tasks that you draw yourself has the size for a margin of error of 10% at 99% confidence, and is drawn by category (see "Parity task set"). The person confirms the size in Round 2 |
 | Capacity share | Use at most half of the free capacity, and check it again before each job |
 | Adapter name | `<benchmark>-autoadapter`, where `<benchmark>` is the short lowercase name of the benchmark (for example `mybench-autoadapter`). Below, `<adapter>` means this name. Use it for the adapter folder, the dataset folder, the dataset ID, the task names and the Hugging Face folder |
@@ -121,6 +121,7 @@ Check each item. If one fails, stop and tell the person the exact problem and th
 7. Capacity:
    - Daytona: run `python skills/autoadapter/scripts/capacity.py`. It prints quota, usage and free amount of CPU, memory, disk and GPU for each sandbox class. The usage includes other people.
    - Docker: if `docker info` works, note the free CPU and memory of this computer.
+8. Review tools: `python skills/autoadapter/scripts/review.py --check` sends one short request to each reviewer of Settings, in the way the review of loop step 4 does. It must print `Review tool: ok`. The second reviewer is optional: note its line (`ok` or `none`).
 
 ### 0.2 Ask the person
 
@@ -145,7 +146,7 @@ Round 2: ask all of these together. Show the default for each, so that the perso
 5. Parity model (default from Settings). If the tasks need an ability that this model, or a standard agent with it, may not have (for example image input or web search), say so and ask which model to use.
 6. Judge model. Ask only if the scorer of the original calls a model. The default is the original's judge. If the gateway does not serve it, say so and ask which judge to use: list the served models that are at least as strong as the original's judge, each with the price of its calls for the oracle and the parity runs, and recommend one of them. A weaker judge refuses right answers.
 7. Oracle. Ask only if no task has a reference solution and you cannot derive one: oracles that you build, or no oracle (`references/oracle.md`).
-8. Review agent and model (default from Settings).
+8. Review agent and model (default from Settings). Test another model with `review.py --check --agent <agent> -m <model>`.
 9. Harbor material in the original. Ask only if the original repository itself holds Harbor tasks or adapter files on its default branch: say where they are and who added them (from the history of the repository), and ask whether you may use them. The default is yes if the benchmark's authors added them: they are then a part of the original, and you may convert from them. The default is no if they came from the people who built the Harbor adapter of this benchmark.
 10. Parity agent. Show your choice from "Parity": the row of the agent table with its guide scenario, the agent, and what runs on the original side and on the Harbor side. The person can change it.
 11. Any other requirements (free text, optional).
@@ -206,7 +207,7 @@ Some stages need more than this page. Read a file when its condition is true in 
 1. Build or fix the adapter from the design table. If the scope holds several subsets or variants, add a parameter that selects among them; the generator offers only what the oracle of step 3 runs on. Generate the tasks of the scope into `datasets/<adapter>` at the repository root.
 2. Structure check: `python scripts/validate_adapter.py src/<adapter>`.
 3. Oracle on all tasks of the scope: `harbor run -p datasets/<adapter> -a oracle -e <env> -n <n> -y`. If a flag does not work, read `harbor run --help`. Then do the verifier checks (below).
-4. Review: `harbor adapter review -p src/<adapter> -a codex -m <review model> -o src/<adapter>/review/round-<N>.md` (or the review agent from Step 0). If the review model is not available, stop and ask (environment problem).
+4. Review: `uv run --no-project --python 3.12 --with "harbor[daytona,adapter]==X" python skills/autoadapter/scripts/review.py -p src/<adapter> -o src/<adapter>/review/round-<N>.md`, with `--fork <folder>` when the original side is a fork, and with `-m` for another review model from Step 0. The script runs `harbor adapter review` with Codex through the gateway. The reviewer reads the adapter as it will be published, with every file, and the fork. The last line of the output is the result. If it is `AI review: not completed` because the provider of the model refuses the content (for example a content filter), run the command once more. If the provider refuses again, run it with `--agent antigravity`, and start the later rounds of this adapter with that reviewer. If no reviewer completes the review, the round has only the structure check: go on, and give what each reviewer reported as the review result of this round in `REPORT.md`. `AI review: not completed` for another cause (the gateway, the key, the model, the time limit) is an environment problem.
 5. Parity, when steps 2 to 4 find no problems. See "Parity".
 6. If a step finds a problem, find the cause, fix it, and start again at step 1. For parity, use the debug playbook in guide step 5. When the review reports a weakness of the scoring, score an answer that uses it. If that answer gets the full score without doing the task, close the hole on both parity sides and list the change in Notes & Caveats. If it does not, and the original scores in the same way, that is how the benchmark measures: keep it and describe it in Notes & Caveats. After a change to task files, the verifier or the fork, generate the dataset again: the oracle and parity runs that you report come from the final state. There is no limit on the number of rounds.
 7. Go to Publish only when all of these are true:
