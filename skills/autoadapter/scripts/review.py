@@ -26,7 +26,9 @@ What this adds to `harbor adapter review -a codex`:
 - Time. Harbor stops the review agent after 10 minutes. Here the limit is --minutes.
 - The result, on the last line: "AI review: done" (exit code 0), or
   "AI review: not completed: <what the reviewer reported>" (exit code 3). For Codex, the
-  line before it has the token counts of the review.
+  line before it has the token counts of the review. A stop from outside (SIGTERM, for
+  example from `timeout`) gives "AI review: not completed: stopped from outside." and
+  exit code 143.
 - Antigravity. Harbor can start only Codex or Claude Code, so a small command named
   `codex` in the private folder passes Harbor's prompt to `agy`. The header of the saved
   review then still says "agent: codex".
@@ -47,6 +49,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 NOT_COMPLETED = 3
+STOPPED = 143
 MODELS = {"codex": "gpt-6-astra", "antigravity": "gemini-4-argon-high"}
 TOOLS = {"codex": "codex", "antigravity": "agy"}
 INSTALL = {
@@ -82,6 +85,14 @@ export GEMINI_API_KEY="$OPENAI_API_KEY" GOOGLE_GEMINI_BASE_URL="$gateway"
 unset GOOGLE_API_KEY GOOGLE_CLOUD_PROJECT
 exec {agy} -p "$prompt" --model {model} --dangerously-skip-permissions --print-timeout {seconds}s
 """
+
+
+class Stopped(BaseException):
+    """A stop from outside (SIGTERM). Not a SystemExit: Harbor's command line raises that when it ends."""
+
+
+def stop(*_):
+    raise Stopped
 
 
 def quote(text):
@@ -216,16 +227,22 @@ def review(args, model):
     argv = ["adapter", "review", "-p", str(args.path), "-a", "codex", "-m", model, "-o", str(args.output)]
     if args.fork:
         argv += ["--original-fork-repo", str(args.fork)]
+    stopped = False
     try:
         try:
             app(args=argv)
         except SystemExit:
             pass
+        except Stopped:
+            stopped = True
         except subprocess.TimeoutExpired:
             print(f"AI review: not completed: no answer after {args.minutes} minutes.")
             return NOT_COMPLETED
         if args.agent == "codex":
             print(token_line(home))
+        if stopped:
+            print("AI review: not completed: stopped from outside.")
+            return STOPPED
         if not agent_calls:
             print("AI review: not completed: Harbor did not start the reviewer (see its messages above).")
             return NOT_COMPLETED
@@ -251,7 +268,7 @@ def main():
     ap.add_argument("--minutes", type=int, default=120)
     args = ap.parse_args()
     # A stop from outside (for example `timeout`) still removes the private folder.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    signal.signal(signal.SIGTERM, stop)
 
     if args.check:
         agents = [args.agent] if args.agent else list(MODELS)
@@ -264,4 +281,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Stopped:
+        sys.exit(STOPPED)
