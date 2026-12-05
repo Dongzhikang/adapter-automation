@@ -66,7 +66,7 @@ uv run tau3-bench-autoadapter --source /path/to/tau2-bench --split parity --outp
 hf download kendx/parity-experiments --repo-type dataset --revision refs/pr/7 --include 'adapters/tau3-bench-autoadapter/*' --local-dir published-results
 ```
 
-[Historical paired metrics](parity_experiment.json) · [Dataset PR](https://github.com/harbor-framework/harbor-datasets/pull/346) · [Results and per-task evidence](https://huggingface.co/datasets/kendx/parity-experiments/discussions/7)
+[Adapter PR](https://github.com/harbor-index/adapter-automation/pull/32) · [Historical paired metrics](parity_experiment.json) · [Dataset PR](https://github.com/harbor-framework/harbor-datasets/pull/346) · [Results and per-task evidence](https://huggingface.co/datasets/kendx/parity-experiments/discussions/7)
 
 ## Notes & Caveats
 
