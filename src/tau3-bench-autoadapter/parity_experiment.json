@@ -10,9 +10,15 @@
     "number_of_runs": 5,
     "notes": "Sierra v1.0.0 text, base, half duplex, BM25. No fork. Original run_single_task and run_with_retry use the released LLMAgent. Harbor 0.28.0 runs its Scenario 3 adaptation on Daytona. Both use deepseek-v4.1-flash, temperature 0, 32768 completion tokens, gpt-6.1-sol customer and required judge, 200 steps and 10 errors. Two-hour operational limit. Sample from adapter.py parity_sample, seed 42, 16 airline, 35 retail, 35 telecom and 30 banking tasks. The 116 IDs were held constant. Native trial seeds 626729, 373753, 361454, 1567, 514337. Nine-task pilot excluded. Native and Harbor each had three wrong answers and no no-answer, timeout or scoring errors in the pilot. Run one had 26 and 31 wrong answers, respectively. Interrupted attempts were archived and only unscored tasks resumed. One additional unscored original banking 001 infrastructure failure was replaced after empty customer replies. Initial three-round pooled SD ratio 4.36 triggered two additional paired runs. All five raw runs retained. Every reported run-score range overlaps. Each run is a percentage, uncertainty is sample SEM in percentage points. Per-domain pass^1 is the Sierra metric. Pooled pass^1 weights tasks equally.",
     "original_parity_repo": "https://github.com/sierra-research/tau2-bench/tree/17e07b1da2bbc0cadfddeea36412686e0604127b",
-    "adapter_pr": [],
-    "dataset_pr": [],
-    "parity_pr": [],
+    "adapter_pr": [
+      "https://github.com/harbor-index/adapter-automation/pull/45"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/403"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/kendx/parity-experiments/discussions/13"
+    ],
     "metrics": [
       {
         "benchmark_name": "tau3-bench",

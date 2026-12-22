@@ -85,7 +85,7 @@ The sample uses the finite-population formula ceil(166 / (1 + 165 / 375)) = 116,
 
 ### Reproduction
 
-Copy the native runner and its two ID lists from the parity results into a private directory. Set `SIERRA` to the unmodified checkout above, with the release’s locked Python 3.12 knowledge environment, and set `NATIVE` to that directory. The runner loads upstream tasks by ID, swaps only the gateway transport and saves the original simulation and component decisions. The solver and user receive the same per-repetition seed. Set `OPENAI_BASE_URL` and `OPENAI_API_KEY` on the original host, and the separate role variables on Harbor. Use one job per side for each repetition.
+Copy the [native runner and its two ID lists](https://huggingface.co/datasets/kendx/parity-experiments/tree/30791cc7ea839c69f6bad2a00c14b67d3b9231d8/adapters/tau3-bench-autoadapter/original_parity/runner) from the parity results into a private directory. Set `SIERRA` to the unmodified checkout above, with the release’s locked Python 3.12 knowledge environment, and set `NATIVE` to that directory. The runner loads upstream tasks by ID, swaps only the gateway transport and saves the original simulation and component decisions. The solver and user receive the same per-repetition seed. Set `OPENAI_BASE_URL` and `OPENAI_API_KEY` on the original host, and the separate role variables on Harbor. Use one job per side for each repetition.
 
 ```bash
 i=1
@@ -102,6 +102,10 @@ wait "$native_pid"
 Run the nine-task pilot first. Use `native.py pilot 1 8` and restrict Harbor to the same `pilot.json` names. Review one full round before running repetitions 2 and 3 concurrently. Repetitions 4 and 5 used the next two seeds. Concurrent native jobs used seven workers each. For the additional terminal check, use `-a terminus-2 -m openai/deepseek-v4.1-flash` with `llm_call_kwargs.max_tokens` set to 32768 on the same pilot subset.
 
 The model catalog did not report prices. The metadata uses a conservative estimate of $93.72 for the accepted paired trials, based on [DeepSeek’s public rates](https://api-docs.deepseek.com/quick_start/pricing/) and [OpenAI’s public rates](https://openai.com/index/introducing-gpt-6-1-sol/). It uses peak rates for DeepSeek and charges input at the uncached rate when the cache breakdown is missing. It excludes interrupted and discarded attempts, controls, the pilot, the terminal check and review. Actual gateway charges are unknown.
+
+### Links
+
+[Original benchmark](https://github.com/sierra-research/tau2-bench/tree/17e07b1da2bbc0cadfddeea36412686e0604127b) · [Adapter PR](https://github.com/harbor-index/adapter-automation/pull/45) · [Dataset PR](https://github.com/harbor-framework/harbor-datasets/pull/403) · [Parity results](https://huggingface.co/datasets/kendx/parity-experiments/discussions/13)
 
 ## Notes & Caveats
 
