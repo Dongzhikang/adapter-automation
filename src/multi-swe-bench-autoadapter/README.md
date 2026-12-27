@@ -72,7 +72,7 @@ done
 
 The historical values come from the [published comparison](https://github.com/harbor-framework/adapters/blob/543861e1ad298c5d94f2480e9cbad74587041864/src/multi-swe-bench/parity_experiment.json) and [adapter PR](https://github.com/harbor-framework/harbor/pull/400). The 453 scored solver records give an estimated $99.19 at [DeepSeek’s public peak rates](https://api-docs.deepseek.com/quick_start/pricing/). This estimate excludes discarded attempts, verification and controls. Actual gateway charges are unknown. The task timeout is one hour. The reported rates retain scores from collected patches even if the agent reached the time limit.
 
-
+[Adapter PR](https://github.com/harbor-index/adapter-automation/pull/46) · [Dataset PR](https://github.com/harbor-framework/harbor-datasets/pull/415) · [Experiment results](https://huggingface.co/datasets/kendx/parity-experiments/discussions/14)
 
 ## Notes & Caveats
 

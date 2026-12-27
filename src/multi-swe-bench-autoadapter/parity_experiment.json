@@ -10,9 +10,15 @@
     "parity_sampling_rate": 0.09269490484960098,
     "number_of_runs": 3,
     "notes": "Historical comparison only. The current side used Harbor 0.28.0 and Daytona with 151 fixed IDs, seed 1215. The published Harbor baseline used 70 tasks, ten per language, with a different agent and model. The observed ranges overlap. No matched-agent verdict is assigned. Percentages use sample SEM in percentage points.",
-    "adapter_pr": null,
-    "dataset_pr": null,
-    "parity_pr": null,
+    "adapter_pr": [
+      "https://github.com/harbor-index/adapter-automation/pull/46"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/415"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/kendx/parity-experiments/discussions/14"
+    ],
     "historical_reference": {
       "source": "https://github.com/harbor-framework/adapters/blob/543861e1ad298c5d94f2480e9cbad74587041864/src/multi-swe-bench/parity_experiment.json",
       "agent": "codex@0.101.0",
