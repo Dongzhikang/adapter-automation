@@ -10,6 +10,12 @@ Apply this check when an agent can run arbitrary commands and the original keeps
 2. Test a generated task with the actual terminal interface. Include a normal turn, a rejected action and an injected service failure after a state change. Have a trusted supervisor stop the failed attempt before the next turn. A reconnect, a local success file or a transcript from an earlier attempt must never turn that failure into a reward. Preserve the original handling of domain errors, genuine zero scores and retry limits.
 3. Before scaling up, compare the agent-visible output and the service's independent record with the verifier input. Use a harmless private test marker to check for unexpected disclosure. An oracle pass or successful replay only checks the supplied record. If private data surfaced or a record lost its provenance, quarantine that attempt, check the rest of the batch, fix the boundary and validate it again. Record the affected IDs, evidence and disposition in `DECISIONS.md` without copying private data. Never retry a valid answer for its score.
 
+## Solver tools and time limits
+
+If the solver needs a toolchain, test one task per distinct setup in a fresh session. Use the agent's user, working directory and shell startup command. Run a small project command before making any manual setup changes. A login shell can reset `PATH` even when the oracle works. If the conversion hides a tool the original provides, fix the generated environment and repeat the check.
+
+Measure setup, solver and verifier time separately. Applying a reference patch can take seconds even when solving the task takes hours. Preserve the original solver's time limit when specified. If you introduce a limit, record it as provisional in `DECISIONS.md` and check it against real agent timings during the parity sanity check.
+
 ## The original provides its environment
 
 This environment is an image, a virtual machine disk, a stack of services, code of the original that builds its images, or a start script whose processes run while the agent works.

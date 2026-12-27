@@ -225,6 +225,7 @@ Each file below gives more than this page for one or more stages. Read a file wh
 
 - `references/parity-agent.md`: the published results do not come from an agent that Harbor has.
 - `references/scoring.md`: the scorer calls a model; or it reads what the agent did; or it runs in a new environment; or a reported number is not the plain mean of item scores from 0 to 1.
+- If the solver needs a toolchain or has a time limit, check [Solver tools and time limits](references/environment.md#solver-tools-and-time-limits).
 - `references/environment.md`: the original provides or builds images, a virtual machine or services, or a process must run while the agent works; or the dataset or an image is several GB; or tasks train models, run full test suites or need a GPU; or the score depends on run time, or trials share state.
 - `references/oracle.md`: one or more tasks have no reference, or a reference cannot get the full reward, or the issue tracker names broken items.
 - `references/documents.md`: before the Freeze, when you write the README, the records and the pull request texts.
