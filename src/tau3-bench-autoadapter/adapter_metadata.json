@@ -33,7 +33,7 @@
           "None"
         ],
         "parity_costs": "$93.72",
-        "notes": "Five paired runs on 116 fixed IDs, all four domains matched. The cost field is a conservative public-rate estimate for accepted paired records. It uses peak DeepSeek rates and treats unknown cached usage as uncached. The gateway did not expose prices. Excludes setup, controls, review, pilot, additional terminal runs and discarded attempts. Registry publication pending."
+        "notes": "Five paired runs on 116 fixed IDs, all four domains matched. The cost field is a conservative public-rate estimate for accepted paired records. It uses peak DeepSeek rates and treats unknown cached usage as uncached. The gateway did not expose prices. Excludes setup, controls, review, pilot, additional terminal runs and discarded attempts. Dataset PR #403 requests 375 tasks. The registry count remains zero pending publication."
       }
     ]
   }

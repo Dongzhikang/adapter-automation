@@ -14,9 +14,10 @@ from tau2.evaluator.evaluator import EvaluationType, evaluate_simulation
 from tau2.orchestrator.modes import CommunicationMode
 from tau2.utils.utils import get_now
 
+from . import JUDGE_MODEL
 from .archive import write_trajectory
 
-DEFAULT_JUDGE = "openai/gpt-6.1-sol"
+DEFAULT_JUDGE = f"openai/{JUDGE_MODEL}"
 DOMAINS = ("airline", "retail", "telecom", "banking_knowledge")
 _JUDGE_LOCK = Lock()
 
@@ -172,13 +173,12 @@ def main() -> None:
     parser.add_argument("task", type=Path)
     parser.add_argument("simulation", type=Path)
     parser.add_argument("logs", type=Path)
-    parser.add_argument("--judge-model", default=os.environ.get("TAU_JUDGE_MODEL", DEFAULT_JUDGE))
     args = parser.parse_args()
     # LiteLLM's OpenAI provider accepts OPENAI_API_BASE. Keep the URL and
     # credentials out of generate() kwargs, which the release logs.
     if "OPENAI_BASE_URL" in os.environ:
         os.environ["OPENAI_API_BASE"] = os.environ["OPENAI_BASE_URL"]
-    raise SystemExit(verify(args.domain, args.task, args.simulation, args.logs, args.judge_model))
+    raise SystemExit(verify(args.domain, args.task, args.simulation, args.logs, DEFAULT_JUDGE))
 
 
 if __name__ == "__main__":

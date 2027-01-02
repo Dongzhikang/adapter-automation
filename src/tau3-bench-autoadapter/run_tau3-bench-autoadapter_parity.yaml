@@ -11,6 +11,10 @@ override_error_policy:
     has_valid_reward: false
   TauModelFailure: *no_grade
   TauSessionFailure: *no_grade
+  TauAgentError:
+    should_retry: false
+    should_grade: false
+    has_valid_reward: false
 n_concurrent_trials: 1
 environment:
   import_path: tau3_bench_autoadapter.environment:TauDaytona

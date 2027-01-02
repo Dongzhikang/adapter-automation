@@ -18,13 +18,14 @@ from harbor.environments.daytona.environment import DaytonaOptions
 from openai import AsyncOpenAI
 from pydantic import Field
 
+from . import JUDGE_MODEL
 from .archive import write_trajectory
 from .isolation import Binding, consume, public_request, seal, validate_snapshot
 from .retry import TauSessionFailure
 
 ROOT = "/var/lib/tau3"
 RUNTIME = ("__init__.py", "archive.py", "session.py", "oracle.py", "grading.py", "tau_transport.py")
-MODELS = {"judge": "gpt-6.1-sol", "customer": "gpt-6.1-sol"}
+MODELS = {"judge": JUDGE_MODEL, "customer": "gpt-6.1-sol"}
 
 
 class TauDaytonaOptions(DaytonaOptions):
@@ -153,7 +154,7 @@ class _DaytonaBase(DaytonaEnvironment):
                 await client.close()
         finally:
             try:
-                await super().stop(delete=True)
+                await super().stop(delete=delete)
             finally:
                 self._build.cleanup()
 
@@ -418,13 +419,14 @@ class TauDaytona(_DaytonaBase):
                             if self._failure:
                                 await self._preserve_partial()
                         finally:
-                            await self._worker.stop(delete=True)
+                            await self._worker.stop(delete=delete or self._failure is not None)
             if self._verifying:
                 path = self.trial_paths.trial_dir / "verifier" / "trajectory.json"
                 if path.is_file():
                     path.chmod(0o600)
         finally:
-            await super().stop(delete=True)
+            # The broker retires a failed session even in debugging mode.
+            await super().stop(delete=delete or self._failure is not None)
 
     async def _preserve_partial(self, raw=None):
         trial = self.trial_paths.trial_dir

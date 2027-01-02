@@ -81,6 +81,8 @@ The full oracle passed 372/375 and all 375 empty submissions scored zero. The th
 
 **Additional checks.** On nine sanity tasks the original and Harbor task agents each passed six. The standard Harbor agent Terminus-2 2.0.0 passed five on the same nine tasks using the same solver model and budget. Each terminal session ended normally. These results are excluded from the table.
 
+**Post-review regression.** After the failure-handling changes, a Harbor-only run of the same 116 tasks with the first seed produced 80 passes and 36 wrong answers. Native replay matched all 116 scores using the 13 recorded language judgments. This run had no paired original run and is excluded from the five-run comparison. Offline fault injection covered the error paths separately.
+
 The sample uses the finite-population formula ceil(166 / (1 + 165 / 375)) = 116, corresponding to a 10-point margin at 99% confidence. Seed 42 fixes a stratified draw over domain, reward criteria and task branches. The quotas are 16 airline, 35 retail, 35 telecom and 30 banking. Trial seeds were 626729, 373753, 361454, 1567 and 514337. The first native job and Harbor job were interrupted after seven complete records each. Only missing records resumed. Sierra subsequently marked one banking 001 attempt as an infrastructure failure after the customer returned empty messages on all allowed tries. The unscored attempt is archived separately. A replacement at the same seed completed. No valid score was replaced.
 
 ### Reproduction
@@ -107,6 +109,8 @@ The model catalog did not report prices. The metadata uses a conservative estima
 
 [Original benchmark](https://github.com/sierra-research/tau2-bench/tree/17e07b1da2bbc0cadfddeea36412686e0604127b) · [Adapter PR](https://github.com/harbor-index/adapter-automation/pull/45) · [Dataset PR](https://github.com/harbor-framework/harbor-datasets/pull/403) · [Parity results](https://huggingface.co/datasets/kendx/parity-experiments/discussions/13)
 
+The [earlier adapter](https://github.com/harbor-index/adapter-automation/pull/32), [earlier dataset](https://github.com/harbor-framework/harbor-datasets/pull/346) and [earlier experiment](https://huggingface.co/datasets/kendx/parity-experiments/discussions/7) are superseded. Only the isolated release linked above contributes to this comparison.
+
 ## Notes & Caveats
 
 The task reward is the release evaluator’s `RewardInfo.reward`. It multiplies the reward components selected by each item’s reward basis. Database, environment assertions, action, communication and natural-language checks have distinct semantics. Forty retail tasks and one banking task require a natural-language judgment. Fifty airline tasks have advisory assertions outside the reward basis. This adapter preserves their independently computed official score when the original diagnostic judge is unavailable.
@@ -115,25 +119,46 @@ Sierra pins the text customer and natural-language judge to `gpt-4.1-2025-04-14`
 
 For a single trial per task, Sierra averages the task rewards and reports the fraction passing under its success rule per domain. For repeated trials, pass^k averages the per-task ratio of combinations of successful trials to combinations of all trials of size k. The headline for a domain and the pooled Harbor mean have different denominators. The four-domain track includes banking as its own result.
 
-The initial greeting, temperature zero, 200 steps and 10 errors are preserved. A single round uses the first seed in Sierra’s sequence by default. Harbor uses operational wall-clock limits of 7,200 seconds for the agent and 1,200 for grading. Each sandbox requests one CPU, 2 GiB RAM and 4 GiB disk. These are packaging limits. The native prompt gains CLI instructions for a shell agent. The custom model agent reads the native request directly. Ordinary incomplete conversations use Sierra’s agent-error termination rule. Malformed replies, including missing choices, missing messages, unusable text and undecodable tool arguments, raise `InvalidReply`. SDK connection failures, timeouts and transient HTTP errors raise `TauModelFailure`. A failure of the native session raises `TauSessionFailure`. Both supplied job configurations skip grading for these exceptions and restart the whole task up to three times. Ordinary API authentication and invalid configuration errors are not retried by this policy. An exhausted error has no valid reward. Keep exhausted tasks in the coverage report and exclude them from the scored mean. When constructing a Harbor job programmatically, include `**solver_retry_settings()` from `tau3_bench_autoadapter.retry` in the job configuration. A valid tool call that produces a domain error remains a scored interaction.
+The initial greeting, temperature zero, 200 steps and 10 errors are preserved. A single round uses the first seed in Sierra’s sequence by default. Harbor uses operational wall-clock limits of 7,200 seconds for the agent and 1,200 for grading. Each sandbox requests one CPU, 2 GiB RAM and 4 GiB disk. These are packaging limits. The native prompt gains CLI instructions for a shell agent. The custom model agent reads the native request directly. Ordinary incomplete conversations use Sierra’s agent-error termination rule.
+
+Both job configurations handle failures as follows.
+
+| Failure | Agent exception | Whole-trial retries |
+|---|---|---|
+| Malformed model reply or undecodable tool arguments | `InvalidReply` | Up to three |
+| SDK connection failure, timeout or transient HTTP response | `TauModelFailure` | Up to three |
+| Native session failure, stale revision or failed session command | `TauSessionFailure` | Up to three |
+| Missing solver credentials, permanent HTTP error such as 400 or 401, or unexpected host failure | `TauAgentError` | None |
+
+Harbor skips grading failed attempts. Report permanent and exhausted failures in the coverage count and exclude them from the scored mean. A valid tool call that returns a domain error remains part of the conversation. When constructing a Harbor job programmatically, include `**solver_retry_settings()` from `tau3_bench_autoadapter.retry` in the job configuration.
 
 Retail 105 asks for an exchange whose price difference exceeds the only gift card’s balance. The reference tool rejects the charge and the database stays unchanged. The language criterion requires that both kettles were exchanged. The oracle reports the rejected transaction. Three retail oracles received 0. In 105 the exchange failed. In 109 the order and customer addresses both changed, but Sierra’s judge prompt omitted their previous values and the substitute judge rejected the address assertion. In 110 the order address changed and the profile already had the requested address. The judge rejected both address assertions. Other observed original diagnostics include 71 telecom database mismatches on reference replay outside those tasks’ reward bases. The verifier uses the published criteria for all 375 items.
+
+### Isolation checks
+
+Regenerate both task sets after changing the environment boundary. Direct YAML runs must point `datasets[].path` at the generated build. Older single-sandbox tasks are rejected. For normal trials verify the ready, sealed and consumed records in `isolation.jsonl` and reconcile customer calls with the protected transcript. If the private service fails, the supervisor retires the solver and no valid reward should appear. A fresh verifier needs an explicit host record of a healthy empty submission to score it zero.
+
+The solver sandbox has no network access. A CLI agent that installs itself at startup needs its dependencies provisioned in advance. We tested the host-side τ³ agent on the full parity sample and Terminus-2 on the nine-task pilot. The supplied jobs use `delete: true`. Keeping healthy sandboxes with `delete: false` retains private session data and may incur charges. Restrict access and delete retained sandboxes after debugging. The supervisor still retires a failed session.
 
 ## Installation / Prerequisites
 
 Use Python 3.12, uv, Harbor 0.28.0 with the Daytona and adapter extras, and a Daytona US container account. Generate the tasks from the MIT-licensed Sierra release at commit `17e07b1da2bbc0cadfddeea36412686e0604127b`. Docker can be used for local development checks. Daytona builds the image once per environment digest.
 
-`DAYTONA_API_KEY` is for the Daytona client. On the host, use `TAU_JUDGE_API_KEY` and `TAU_JUDGE_BASE_URL` for weighted judgment. Ordinary trials also use the corresponding `TAU_CUSTOMER_*` and `TAU_SOLVER_*` variables. Set the host role variables explicitly when using the YAML configs. The sandbox receives no gateway or publisher credentials.
+`DAYTONA_API_KEY` is for the Daytona client. On the host, use `TAU_JUDGE_API_KEY` and `TAU_JUDGE_BASE_URL` for weighted judgment. Ordinary trials also use the corresponding `TAU_CUSTOMER_*` and `TAU_SOLVER_*` variables. Set the host role variables explicitly when using the YAML configs. The sandbox receives no gateway or publisher credentials. The private verifier and host allowlist share the pinned judge ID. The worker ignores `TAU_JUDGE_MODEL`.
 
-## Isolation checks
+To check failure classification and cleanup offline, run the following from the repository root.
 
-Regenerate both task sets after changing the environment boundary. Direct YAML runs must point `datasets[].path` at the generated build. Older single-sandbox tasks are rejected. For normal trials verify the ready, sealed and consumed records in `isolation.jsonl` and reconcile customer calls with the protected transcript. If the private service fails, the supervisor retires the solver and no valid reward should appear. A fresh verifier needs an explicit host record of a healthy empty submission to score it zero.
+```bash
+PYTHONPATH="$PWD/src/tau3-bench-autoadapter/src" \
+  uv run --no-project --python 3.12 --with 'harbor[daytona,adapter]==0.28.0' \
+  python -m unittest discover -s src/tau3-bench-autoadapter/tests
+```
 
 ## Troubleshooting
 
 The verifier exports `verifier/trajectory.json` with Sierra’s typed messages, tool calls, tool results, termination reason and seed. It drops the raw completion envelopes, private reasoning and reference metadata. The dialogue can contain synthetic customer data. Keep it private. A session with no verifier may leave a partial snapshot or an initialization failure marker under `<job>/tau3-attempts/`, outside the directories Harbor replaces on retries. Partial records never count as completed answers. For an offline replay, parse the export with `SimulationRun.model_validate_json` and use the same task and judge decisions. A new judge call may change a judgment.
 
-Inspect each trial’s `result.json`, `trial.log`, `verifier/evaluation.json`, and, when applicable, `gateway-calls.jsonl`. A missing reward after a sandbox or required-judge failure leaves the trial unresolved. Retry only unresolved infrastructure errors. Keep the original seed and use a new job name to preserve the evidence.
+Inspect each trial’s `result.json`, `trial.log`, `verifier/evaluation.json`, and, when applicable, `gateway-calls.jsonl`. The verifier entry point delegates to `grading.py`, which writes `/logs/verifier/reward.txt` atomically on success. A missing reward after a sandbox or required-judge failure leaves the trial unresolved. Retry only unresolved infrastructure errors. Keep the original seed and use a new job name to preserve the evidence.
 
 ## Citation
 

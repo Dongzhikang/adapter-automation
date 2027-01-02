@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import shlex
+from contextlib import suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -13,7 +14,7 @@ from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 from openai import APIConnectionError, APIResponseValidationError, APIStatusError, AsyncOpenAI
 
-from .retry import InvalidReply, TauModelFailure, TauSessionFailure
+from .retry import InvalidReply, TauAgentError, TauModelFailure, TauSessionFailure
 
 
 async def _complete(client, model, params, retries):
@@ -26,7 +27,9 @@ async def _complete(client, model, params, retries):
         raise TauModelFailure(type(exc).__name__) from None
     except APIStatusError as exc:
         if exc.status_code not in (408, 409, 429) and exc.status_code < 500:
-            raise
+            raise TauAgentError(
+                f"Solver provider rejected the request (HTTP {exc.status_code})"
+            ) from None
         raise TauModelFailure(f"HTTP {exc.status_code}") from None
     except (APIResponseValidationError, json.JSONDecodeError):
         raise InvalidReply("Unparseable completion body") from None
@@ -80,15 +83,15 @@ class TauAgent(BaseAgent):
                     f"printf '%s' {chunk} {redirect} {request_file}", user="solver"
                 )
                 if written.return_code != 0:
-                    raise RuntimeError("Could not stage the assistant message")
+                    raise TauSessionFailure("Could not stage the assistant message")
             command = f"tau-session act < {request_file}"
         result = await environment.exec(f"{command} > {output_file}", user="solver")
-        if result.return_code == 3:
-            raise TauSessionFailure("Native session failed")
+        if result.return_code == 2:
+            raise TauSessionFailure("Rejected session request or stale revision")
         if result.return_code == 4 and payload is not None:
             raise InvalidReply("Invalid assistant turn")
         if result.return_code != 0:
-            raise RuntimeError("The τ³ session command failed")
+            raise TauSessionFailure(f"Session command failed (status {result.return_code})")
         local = Path(local_dir) / "state.json"
         await environment.download_file(output_file, local)
         return json.loads(local.read_text())
@@ -96,11 +99,24 @@ class TauAgent(BaseAgent):
     async def run(
         self, instruction: str, environment: BaseEnvironment, context: AgentContext
     ) -> None:
+        # Harbor otherwise grades unclassified exceptions, including failures
+        # before the first action. Never turn a failed host call into a zero.
+        try:
+            await self._run_session(environment, context)
+        except (InvalidReply, TauModelFailure, TauSessionFailure, TauAgentError):
+            raise
+        except Exception as exc:
+            raise TauAgentError(f"Solver host failure: {type(exc).__name__}") from None
+
+    async def _run_session(self, environment: BaseEnvironment, context: AgentContext) -> None:
+        credentials = ("TAU_SOLVER_API_KEY", "TAU_SOLVER_BASE_URL")
+        if not all(os.environ.get(k, "").strip() for k in credentials):
+            raise TauAgentError("Set TAU_SOLVER_API_KEY and TAU_SOLVER_BASE_URL on the host")
         model = (self.model_name or "deepseek-v4.1-flash").removeprefix("openai/")
         remote_dir = f"/tmp/tau-agent-{uuid4().hex}"
         setup = await environment.exec(f"mkdir -m 700 {remote_dir}", user="solver")
         if setup.return_code != 0:
-            raise RuntimeError("Could not prepare the solver's public session files")
+            raise TauSessionFailure("Could not prepare the solver's public session files")
         try:
             with TemporaryDirectory(dir=self.logs_dir) as local_dir:
                 state = await self._exchange(environment, local_dir, remote_dir)
@@ -179,4 +195,6 @@ class TauAgent(BaseAgent):
                                 environment, local_dir, remote_dir, payload
                             )
         finally:
-            await environment.exec(f"rm -rf {remote_dir}", user="solver")
+            # A retired sandbox may be unreachable. Preserve the original failure.
+            with suppress(Exception):
+                await environment.exec(f"rm -rf {remote_dir}", user="solver")
